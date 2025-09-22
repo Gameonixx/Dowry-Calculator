@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dowry Calculator — Stop Dowry</title>
+  <meta name="description" content="A small demo that estimates an imagined 'dowry amount' from credentials and then reminds visitors why the dowry system is harmful." />
+  <style>
+    /* ========== Theme variables ========== */
+    :root{
+      --bg: #ffffff;
+      --card: #fff5f5;
+      --accent: #c62828; /* strong red */
+      --accent-2: #ef9a9a; /* lighter red */
+      --muted: #6b6b6b;
+      --glass: rgba(255,255,255,0.6);
+      --shadow: 0 8px 30px rgba(198,40,40,0.08);
+      --radius: 14px;
+      --max-width: 980px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace;
+      --ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+
+    /* ========== Base ========== */
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family:var(--ui);
+      background: linear-gradient(180deg,#fff 0%, #fff8f8 100%);
+      color:#222;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      padding:32px 18px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    .wrap{
+      width:100%;
+      max-width:var(--max-width);
+      margin:0 auto;
+      display:grid;
+      grid-template-columns: 1fr 420px;
+      gap:28px;
+    }
+
+    header.app-header{
+      grid-column: 1 / -1;
+      display:flex;
+      align-items:center;
+      gap:16px;
+      margin-bottom:6px;
+    }
+    .brand{
+      background:linear-gradient(135deg,var(--accent),#b00020);
+      color:white;
+      padding:12px 16px;
+      border-radius:12px;
+      box-shadow:var(--shadow);
+      font-weight:700;
+      letter-spacing:0.2px;
+    }
+    header h1{margin:0;font-size:1.25rem}
+    header p{margin:0;color:var(--muted);font-size:0.9rem}
+
+    /* ========== Form card ========== */
+    .card{
+      background:var(--card);
+      border-radius:var(--radius);
+      padding:20px;
+      box-shadow:var(--shadow);
+      border:1px solid rgba(198,40,40,0.06);
+    }
+
+    form .row{display:flex;gap:12px;margin-bottom:12px}
+    label{display:block;font-size:0.85rem;margin-bottom:6px;color:#3b3b3b}
+    .input, select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(0,0,0,0.06);font-size:0.95rem}
+    input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+    .small{font-size:0.85rem;color:var(--muted)}
+
+    /* ========== Result panel ========== */
+    .result{
+      background:linear-gradient(180deg,#fff 0%, #fff3f3 100%);
+      border-radius:12px;padding:18px;border:1px solid rgba(198,40,40,0.08);
+    }
+    .big-amount{font-size:1.6rem;font-weight:800;color:var(--accent);margin:6px 0}
+    .breakdown{margin-top:10px}
+    .breakdown li{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed rgba(0,0,0,0.03);font-size:0.95rem}
+
+    /* Buttons */
+    .controls{display:flex;gap:12px;align-items:center;margin-top:14px}
+    button{background:var(--accent);color:white;padding:10px 14px;border-radius:10px;border:none;font-weight:700;cursor:pointer}
+    button.secondary{background:white;color:var(--accent);border:1px solid rgba(198,40,40,0.12)}
+    button.ghost{background:transparent;color:var(--muted);border:1px solid transparent}
+
+    /* Final overlay message */
+    .overlay{
+      position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+      background:linear-gradient(180deg, rgba(198,40,40,0.08), rgba(198,40,40,0.14));
+      z-index:1200;backdrop-filter: blur(3px);
+    }
+    .overlay .panel{
+      width:min(720px,94%);
+      background:white;padding:22px;border-radius:14px;box-shadow:0 20px 60px rgba(198,40,40,0.12);border:1px solid rgba(198,40,40,0.08)
+    }
+    .overlay h2{margin:0 0 6px 0;color:var(--accent)}
+    .overlay p{color:#333}
+    .hidden{display:none}
+
+    footer.note{grid-column: 1 / -1;margin-top:8px;color:var(--muted);font-size:0.85rem}
+
+    /* ========== Responsive ========== */
+    @media (max-width:920px){
+      .wrap{grid-template-columns:1fr;}
+    }
+
+    /* micro interactions */
+    .fade-in{animation:fadeIn 420ms ease-out both}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+    .pill{display:inline-block;padding:6px 10px;border-radius:999px;background:var(--accent-2);font-weight:700;color:#7f0015}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="app-header">
+      <div class="brand">Dowry · Detector</div>
+      <div>
+        <h1>Dowry Calculator — (Demo)</h1>
+        <p>Estimate an imagined amount — then see a reminder why the dowry system hurts people.</p>
+      </div>
+    </header>
+
+    <!-- LEFT: form -->
+    <section class="card">
+      <form id="calcForm" aria-describedby="form-help">
+        <div class="row">
+          <div style="flex:1">
+            <label for="name">Name (optional)</label>
+            <input id="name" class="input" type="text" placeholder="Your name" />
+          </div>
+          <div style="width:120px">
+            <label for="age">Age</label>
+            <input id="age" class="input" type="number" min="16" max="80" value="25" />
+          </div>
+        </div>
+
+        <div class="row">
+          <div style="flex:1">
+            <label for="qualification">Highest qualification</label>
+            <select id="qualification">
+              <option>High School</option>
+              <option>Diploma</option>
+              <option selected>Bachelor's</option>
+              <option>Master's</option>
+              <option>PhD</option>
+            </select>
+          </div>
+          <div style="width:160px">
+            <label for="job">Job</label>
+            <select id="job">
+              <option>Unemployed</option>
+              <option>Student</option>
+              <option>Part-time</option>
+              <option selected>Full-time</option>
+              <option>Manager</option>
+              <option>Senior</option>
+              <option>Entrepreneur</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <div style="flex:1">
+            <label for="salary">Monthly salary (₹)</label>
+            <input id="salary" type="number" min="0" step="500" class="input" placeholder="e.g. 50000" value="40000" />
+            <div id="form-help" class="small">We will use this as one of the inputs — this is only a playful estimate.</div>
+          </div>
+          <div style="width:170px">
+            <label for="wealth">Family wealth</label>
+            <select id="wealth">
+              <option>Modest</option>
+              <option selected>Comfortable</option>
+              <option>Affluent</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <div style="flex:1">
+            <label>Other expectations</label>
+            <div style="display:flex;gap:12px;align-items:center">
+              <label style="font-size:0.9rem"><input id="familyExpect" type="checkbox" /> Family expects a dowry</label>
+              <label style="font-size:0.9rem"><input id="isArranged" type="checkbox" /> Arranged marriage context</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button type="button" id="calculateBtn">Calculate</button>
+          <button type="button" id="resetBtn" class="secondary">Reset</button>
+          <button type="button" id="explainBtn" class="ghost">How this works</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- RIGHT: result -->
+    <aside class="card">
+      <div class="result" id="resultArea" aria-live="polite">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div class="small">Estimated dowry expectation</div>
+            <div class="big-amount" id="totalAmount">—</div>
+          </div>
+          <div style="text-align:right">
+            <div class="pill">Demo</div>
+            <div class="small" style="margin-top:6px">Not a real suggestion — educational</div>
+          </div>
+        </div>
+
+        <ul class="breakdown" id="breakdownList" style="margin:12px 0 0 0;padding:0;list-style:none">
+          <!-- items go here -->
+        </ul>
+
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
+          <button id="finalizeBtn" class="secondary">Finalize &amp; Show Message</button>
+        </div>
+      </div>
+    </aside>
+
+    <footer class="note">Tip: This is a social awareness demo — after seeing the number, you will get a message explaining why dowry is harmful. Use it responsibly.</footer>
+  </div>
+
+  <!-- Overlay panel (hidden until finalization) -->
+  <div id="finalPanel" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="finalTitle">
+    <div class="panel fade-in">
+      <h2 id="finalTitle">Dowry is harmful — choose humanity over money</h2>
+      <p style="margin-top:8px">The "amount" you just saw is a cold number. Real people are not numbers. Paying or demanding dowry fuels abuse, inequality, and exploitation. It can endanger lives and traps families in cycles of debt. If your family or community is pushing for dowry, remember: saying no is brave.</p>
+
+      <ol style="margin-top:10px">
+        <li><strong>Take a small pledge:</strong> If asked, refuse. Start a conversation.</li>
+        <li><strong>Support victims:</strong> Listen and help them get support from trusted friends, elders, or local organizations.</li>
+        <li><strong>Spread awareness:</strong> Share this page to start the conversation with your circle.</li>
+      </ol>
+
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
+        <button id="pledgeBtn">I pledge — Share</button>
+        <button id="closePanel" class="secondary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ------------------ Utilities ------------------
+    function fmtINR(v){
+      try{ return '₹' + Number(v).toLocaleString('en-IN'); }catch(e){ return '₹' + v }
+    }
+
+    // Mappings (tweakable)
+    const QUAL = {
+      'High School': 10000,
+      'Diploma': 25000,
+      "Bachelor's": 75000,
+      "Master's": 150000,
+      'PhD': 300000
+    };
+
+    const JOB = {
+      'Unemployed': 0,
+      'Student': 0,
+      'Part-time': 10000,
+      'Full-time': 50000,
+      'Manager': 150000,
+      'Senior': 300000,
+      'Entrepreneur': 200000
+    };
+
+    const WEALTH = {
+      'Modest': 0,
+      'Comfortable': 25000,
+      'Affluent': 100000
+    };
+
+    // ------------------ Main logic ------------------
+    const $ = id => document.getElementById(id);
+    const calculateBtn = $('calculateBtn');
+    const resetBtn = $('resetBtn');
+    const explainBtn = $('explainBtn');
+    const finalizeBtn = $('finalizeBtn');
+    const resultArea = $('resultArea');
+    const totalAmount = $('totalAmount');
+    const breakdownList = $('breakdownList');
+    const finalPanel = $('finalPanel');
+    const closePanel = $('closePanel');
+    const pledgeBtn = $('pledgeBtn');
+
+    function calculate() {
+      const name = $('name').value.trim();
+      const age = Number($('age').value) || 25;
+      const qualification = $('qualification').value;
+      const job = $('job').value;
+      const salary = Number($('salary').value) || 0; // monthly
+      const wealth = $('wealth').value;
+      const familyExpect = $('familyExpect').checked;
+      const isArranged = $('isArranged').checked;
+
+      const parts = [];
+      const qualVal = QUAL[qualification] || 0;
+      parts.push({k: `Qualification (${qualification})`, v: qualVal});
+
+      const jobVal = JOB[job] || 0;
+      parts.push({k: `Job (${job})`, v: jobVal});
+
+      // salary contribution (a fraction of annual salary) — tweakable
+      const annual = salary * 12;
+      const salaryContribution = Math.round(annual * 0.12); // 12% of annual salary
+      parts.push({k: `Salary factor (12% of annual ₹${annual.toLocaleString('en-IN')})`, v: salaryContribution});
+
+      // age factor: younger age sometimes increases 'expectation' — this is just a constructed rule
+      const ageFactor = Math.max(0, 35 - age) * 1200; // younger -> slightly higher number
+      parts.push({k: `Age factor (age ${age})`, v: Math.round(ageFactor)});
+
+      const wealthVal = WEALTH[wealth] || 0;
+      parts.push({k: `Family wealth (${wealth})`, v: wealthVal});
+
+      if(familyExpect){ parts.push({k:'Family expects dowry', v:50000}); }
+      if(isArranged){ parts.push({k:'Arranged marriage context', v:20000}); }
+
+      // base total
+      let total = parts.reduce((s,p)=>s + Number(p.v || 0), 0);
+
+      // small random fuzz for realism (optional) - keep it small and deterministic-ish so demo isn't misleading
+      const fuzz = Math.round((Math.sin(age + salary / 1000) + 1) * 2500);
+      parts.push({k:'Market fuzz (demo only)', v: fuzz});
+      total += fuzz;
+
+      // Render breakdown
+      breakdownList.innerHTML = '';
+      parts.forEach(p => {
+        const li = document.createElement('li');
+        li.innerHTML = `<span>${p.k}</span><span>${fmtINR(p.v)}</span>`;
+        breakdownList.appendChild(li);
+      });
+
+      totalAmount.textContent = fmtINR(total);
+      resultArea.classList.add('fade-in');
+
+      // return details for possible future use
+      return {total, parts, inputs:{name,age,qualification,job,salary,wealth,familyExpect,isArranged}};
+    }
+
+    calculateBtn.addEventListener('click', () => calculate());
+
+    resetBtn.addEventListener('click', () => {
+      $('calcForm').reset();
+      totalAmount.textContent = '—';
+      breakdownList.innerHTML = '';
+    });
+
+    explainBtn.addEventListener('click', ()=>{
+      alert('This is a demo. Values are chosen by simple rules (qualification, job, salary fraction, family wealth, etc.). The intent is to show how a number can be conjured — then we remind you why the dowry system damages people.');
+    });
+
+    // Final panel: after clicking finalize show overlay
+    finalizeBtn.addEventListener('click', ()=>{
+      const data = calculate();
+      // small delay to let user see the number then show the message
+      setTimeout(()=>{
+        finalPanel.classList.remove('hidden');
+        finalPanel.querySelector('.panel').focus();
+      }, 700);
+    });
+
+    closePanel.addEventListener('click', ()=>{
+      finalPanel.classList.add('hidden');
+    });
+
+    pledgeBtn.addEventListener('click', async ()=>{
+      const shareText = `I pledge to reject the dowry system and support equality. Join me in saying NO to dowry.`;
+      // Try Web Share API, else copy to clipboard
+      if(navigator.share){
+        try{ await navigator.share({title:'I reject dowry', text:shareText});
+        }catch(e){ /* user cancelled */ }
+      }else if(navigator.clipboard){
+        try{ await navigator.clipboard.writeText(shareText); alert('Pledge text copied to clipboard — share it with your friends.'); }
+        catch(e){ alert('Could not copy automatically. Please select and copy the text: ' + shareText); }
+      }else{
+        alert('Please copy and share this text: ' + shareText);
+      }
+    });
+
+    // Keyboard accessibility: close overlay with ESC
+    document.addEventListener('keydown', (e)=>{
+      if(e.key === 'Escape') finalPanel.classList.add('hidden');
+    });
+
+    // friendly local test: show some default calculation on load
+    window.addEventListener('load', ()=>{
+      // calculate(); // commented so page doesn't auto-run
+    });
+  </script>
+</body>
+</html>
